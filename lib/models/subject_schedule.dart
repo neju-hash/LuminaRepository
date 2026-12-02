@@ -6,7 +6,9 @@ class SubjectSchedule {
   TimeOfDay? endTime;
   String scheduleType;
   DateTime? date; // Added to support the DatePicker
-  String? days; // Added to store days like "TF", "M", "W"
+  String? days; // Single weekday name, e.g. "Monday"
+  String room; // e.g. "Lab 504"
+  String instructor; // e.g. "Mr. Alberto"
 
   SubjectSchedule({
     required this.subjectName,
@@ -15,7 +17,61 @@ class SubjectSchedule {
     this.scheduleType = 'Lecture',
     this.date,
     this.days,
+    this.room = '',
+    this.instructor = '',
   });
+
+  // ---------- Used by the dashboard ----------
+
+  static const Map<String, int> dayNumbers = {
+    'Monday': 1,
+    'Tuesday': 2,
+    'Wednesday': 3,
+    'Thursday': 4,
+    'Friday': 5,
+  };
+
+  /// 1 = Monday ... 5 = Friday (same as DateTime.weekday)
+  int? get dayNumber => days == null ? null : dayNumbers[days];
+
+  int? get startMinutes =>
+      startTime == null ? null : startTime!.hour * 60 + startTime!.minute;
+
+  int? get endMinutes =>
+      endTime == null ? null : endTime!.hour * 60 + endTime!.minute;
+
+  /// "10:00 AM - 1:00 PM"
+  String get timeRange {
+    if (startTime == null || endTime == null) return '--';
+    return '${formatTime(startTime!)} - ${formatTime(endTime!)}';
+  }
+
+  // ---------- Saving ----------
+
+  Map<String, dynamic> toJson() => {
+        'subjectName': subjectName,
+        'startMinutes': startMinutes,
+        'endMinutes': endMinutes,
+        'scheduleType': scheduleType,
+        'days': days,
+        'room': room,
+        'instructor': instructor,
+      };
+
+  factory SubjectSchedule.fromJson(Map<String, dynamic> json) {
+    TimeOfDay? fromMinutes(int? m) =>
+        m == null ? null : TimeOfDay(hour: m ~/ 60, minute: m % 60);
+
+    return SubjectSchedule(
+      subjectName: (json['subjectName'] as String?) ?? '',
+      startTime: fromMinutes(json['startMinutes'] as int?),
+      endTime: fromMinutes(json['endMinutes'] as int?),
+      scheduleType: (json['scheduleType'] as String?) ?? 'Lecture',
+      days: json['days'] as String?,
+      room: (json['room'] as String?) ?? '',
+      instructor: (json['instructor'] as String?) ?? '',
+    );
+  }
 
   String formatTime(TimeOfDay time) {
     final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
