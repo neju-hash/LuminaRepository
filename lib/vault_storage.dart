@@ -289,4 +289,44 @@ class VaultStorage {
       // Ignore errors
     }
   }
+
+  // ---------- AI Quizzes ----------
+
+  Future<Directory> _quizzesDir(String subject) async {
+    final r = await root();
+    final d = Directory(p.join(r.path, 'Quizzes', _safe(subject)));
+    if (!await d.exists()) await d.create(recursive: true);
+    return d;
+  }
+
+  /// Saves a quiz to cache
+  Future<void> saveQuiz(String subject, String fileName, Map<String, dynamic> quizJson) async {
+    final dir = await _quizzesDir(subject);
+    final quizFile = File(p.join(dir.path, '$fileName.quiz.json'));
+    await quizFile.writeAsString(const JsonEncoder.withIndent('  ').convert(quizJson));
+  }
+
+  /// Loads a cached quiz, returns null if not found
+  Future<Map<String, dynamic>?> loadQuiz(String subject, String fileName) async {
+    try {
+      final dir = await _quizzesDir(subject);
+      final quizFile = File(p.join(dir.path, '$fileName.quiz.json'));
+      if (!await quizFile.exists()) return null;
+      final decoded = jsonDecode(await quizFile.readAsString());
+      return Map<String, dynamic>.from(decoded as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Deletes a cached quiz
+  Future<void> deleteQuiz(String subject, String fileName) async {
+    try {
+      final dir = await _quizzesDir(subject);
+      final quizFile = File(p.join(dir.path, '$fileName.quiz.json'));
+      if (await quizFile.exists()) await quizFile.delete();
+    } catch (_) {
+      // Ignore errors
+    }
+  }
 }

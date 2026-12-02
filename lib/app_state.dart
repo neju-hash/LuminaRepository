@@ -30,6 +30,9 @@ class AppState extends ChangeNotifier {
   String? aiApiKey;
   String? aiApiProvider;
 
+  /// Quiz history - completed quiz sessions
+  List<Map<String, dynamic>> quizHistory = [];
+
   /// Subject names for the calculator and the file manager. A subject with
   /// both a lecture card and a lab card is counted once.
   List<String> get subjects => schedules
@@ -50,6 +53,9 @@ class AppState extends ChangeNotifier {
         .toList();
     aiApiKey = data['aiApiKey'] as String?;
     aiApiProvider = data['aiApiProvider'] as String?;
+    quizHistory = List<Map<String, dynamic>>.from(
+      ((data['quizHistory'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map))
+    );
     notifyListeners();
   }
 
@@ -65,6 +71,16 @@ class AppState extends ChangeNotifier {
       'schedules': schedules.map((s) => s.toJson()).toList(),
       'aiApiKey': aiApiKey,
       'aiApiProvider': aiApiProvider,
+      'quizHistory': quizHistory,
     });
+  }
+
+  /// Adds a completed quiz to history
+  void addQuizToHistory(Map<String, dynamic> quizData) {
+    quizHistory.add({
+      ...quizData,
+      'completedAt': DateTime.now().toIso8601String(),
+    });
+    save();
   }
 }

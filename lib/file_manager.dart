@@ -6,7 +6,10 @@ import 'ai_summary_screen.dart';
 import 'app_drawer.dart';
 import 'app_state.dart';
 import 'models/ai_summary.dart';
+import 'models/quiz_session.dart';
+import 'models/quiz_question.dart';
 import 'nav_bar.dart';
+import 'quiz_screen.dart';
 import 'services/ai_service.dart';
 import 'services/text_extractor.dart';
 import 'upload_handout_screen.dart';
@@ -394,6 +397,222 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
     }
   }
 
+  // AI QUIZ GENERATION: extract text and generate quiz
+  Future<void> _generateQuizWithAI(VaultFile vf) async {
+    // Check if file is PDF or DOCX
+    final extension = vf.name.toLowerCase().split('.').last;
+    if (extension != 'pdf' && extension != 'docx') {
+      _snack('Quiz generation only supports PDF and DOCX files');
+      return;
+    }
+
+    // Check for cached quiz first
+    final cachedQuiz = await _vault.loadQuiz(vf.subject, vf.name);
+    if (cachedQuiz != null) {
+      // Show dialog to use cached or generate new
+      if (!mounted) return;
+      final useCache = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: _dark,
+          title: const Text(
+            'Quiz Available',
+            style: TextStyle(color: _light, fontFamily: 'DMSans'),
+          ),
+          content: const Text(
+            'A quiz for this file already exists. Would you like to use it or generate a new one?',
+            style: TextStyle(color: Colors.white70, fontFamily: 'DMSans'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Generate New'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Use Cached'),
+            ),
+          ],
+        ),
+      );
+
+      if (useCache == null) return;
+
+      if (useCache) {
+        // Load cached quiz and navigate
+        try {
+          final session = QuizSession.fromJson(cachedQuiz);
+          if (mounted) {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => QuizScreen(session: session),
+              ),
+            );
+          }
+          return;
+        } catch (e) {
+          // If cached quiz is invalid, generate new one
+          await _vault.deleteQuiz(vf.subject, vf.name);
+        }
+      } else {
+        // Delete cached quiz to generate new one
+        await _vault.deleteQuiz(vf.subject, vf.name);
+      }
+    }
+
+    // Show loading dialog
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: _dark,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: _light),
+              const SizedBox(height: 20),
+              const Text(
+                'Extracting text from document...',
+                style: TextStyle(
+                  color: _light,
+                  fontFamily: 'DMSans',
+                  fontSize: 14,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    try {
+      // Step 1: Extract text
+      final extractor = TextExtractor();
+      final text = await extractor.extractText(vf.file);
+
+      // Check if text is too short
+      final wordCount = text.split(RegExp(r'\s+')).length;
+      int questionCount = 10;
+      if (wordCount < 100) {
+        throw Exception('File too short for quiz generation.\nPlease upload a longer document.');
+      } else if (wordCount < 300) {
+        questionCount = 5;
+      } else if (wordCount < 500) {
+        questionCount = 7;
+      }
+
+      // Update dialog
+      if (mounted) {
+        Navigator.pop(context);
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => PopScope(
+            canPop: false,
+            child: AlertDialog(
+              backgroundColor: _dark,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(color: _light),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Generating $questionCount quiz questions...\nThis may take a moment.',
+                    style: const TextStyle(
+                      color: _light,
+                      fontFamily: 'DMSans',
+                      fontSize: 14,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
+      // Step 2: Generate quiz
+      final aiService = AiService();
+      final apiResponse = await aiService.generateQuiz(text, vf.subject, questionCount);
+
+      // Parse questions
+      final questionsList = (apiResponse['questions'] as List)
+          .map((q) => QuizQuestion.fromJson(Map<String, dynamic>.from(q as Map)))
+          .toList();
+
+      // Create quiz session
+      final session = QuizSession(
+        questions: questionsList,
+        subjectName: vf.subject,
+        sourceFileName: vf.name,
+      );
+
+      // Cache the quiz
+      await _vault.saveQuiz(vf.subject, vf.name, session.toJson());
+
+      // Close loading dialog
+      if (mounted) {
+        Navigator.pop(context);
+
+        // Navigate to quiz screen
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => QuizScreen(session: session),
+          ),
+        );
+      }
+    } catch (e) {
+      // Close loading dialog
+      if (mounted) {
+        Navigator.pop(context);
+
+        // Show error dialog
+        String errorMessage = 'Failed to generate quiz';
+        if (e.toString().contains('API key')) {
+          errorMessage = 'API key not configured or invalid.\nPlease set your API key in settings.';
+        } else if (e.toString().contains('Network error')) {
+          errorMessage = 'Network error. Please check your internet connection.';
+        } else if (e.toString().contains('No text could be extracted')) {
+          errorMessage = 'Could not extract text from this file.\nThe file may be image-based or corrupted.';
+        } else if (e.toString().contains('File too short')) {
+          errorMessage = e.toString().replaceAll('Exception: ', '');
+        } else if (e.toString().contains('Invalid')) {
+          errorMessage = 'AI generated invalid quiz format.\nPlease try again.';
+        } else {
+          errorMessage = 'Failed to generate quiz:\n${e.toString()}';
+        }
+
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: _dark,
+            title: const Text(
+              'Error',
+              style: TextStyle(color: _light, fontFamily: 'DMSans'),
+            ),
+            content: Text(
+              errorMessage,
+              style: const TextStyle(color: Colors.white70, fontFamily: 'DMSans'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _onAction(_FileAction action, VaultFile vf) async {
     switch (action) {
       case _FileAction.open:
@@ -403,7 +622,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
         await _summarizeWithAI(vf);
         break;
       case _FileAction.quiz:
-        _snack('Coming soon');
+        await _generateQuizWithAI(vf);
         break;
       case _FileAction.move:
         await _moveOrArchive(vf);
