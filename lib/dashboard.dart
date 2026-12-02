@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 
+import 'app_drawer.dart';
 import 'app_state.dart';
 import 'models/subject_schedule.dart';
 import 'nav_bar.dart';
 import 'scan.dart';
 import 'schedule_editor.dart';
+import 'upload_handout_screen.dart';
 import 'vault_storage.dart';
 
 // What the dashboard shows right now
@@ -190,6 +192,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 showScheduleEditor(context);
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.upload_file_outlined, color: _light),
+              title: const Text('Upload handout',
+                  style: TextStyle(color: _light, fontFamily: 'DMSans')),
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const UploadHandoutScreen()),
+                );
+              },
+            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -300,10 +315,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        drawer: const AppDrawer(),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
             children: [
+              // Hamburger menu button
+              Row(
+                children: [
+                  Builder(
+                    builder: (ctx) => IconButton(
+                      icon: const Icon(Icons.menu, color: _light),
+                      onPressed: () => Scaffold.of(ctx).openDrawer(),
+                    ),
+                  ),
+                  const Spacer(),
+                ],
+              ),
               Text(
                 "Welcome, $name!",
                 style: const TextStyle(

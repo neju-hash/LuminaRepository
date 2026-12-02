@@ -1,12 +1,11 @@
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 
+import 'app_drawer.dart';
 import 'app_state.dart';
 import 'nav_bar.dart';
+import 'upload_handout_screen.dart';
 import 'vault_storage.dart';
 
 enum _FileAction { open, summarize, quiz, move, rename, delete }
@@ -89,23 +88,13 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
 
   // CREATE: pick files and copy them into the selected subject + term
   Future<void> _upload() async {
-    final subject = _selected;
-    if (subject == null) {
-      _snack('Add a subject first (scan your RAF).');
-      return;
-    }
-    final picked = await FilePicker.pickFiles();
-    if (picked.isEmpty) return;
-
-    var added = 0;
-    for (final f in picked) {
-      final path = f.path;
-      if (path == null) continue;
-      await _vault.addFile(subject, _term, File(path));
-      added++;
-    }
+    // Navigate to upload handout screen instead of inline file picker
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const UploadHandoutScreen()),
+    );
+    // Reload after returning from upload screen
     await _reload();
-    if (added > 0) _snack('Added $added file(s) to $subject · $_term');
   }
 
   // READ: open with an installed reader app
@@ -263,12 +252,26 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
       ),
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        drawer: const AppDrawer(),
         body: SafeArea(
           child: _loading
               ? const Center(child: CircularProgressIndicator(color: _light))
               : ListView(
                   padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
                   children: [
+                    // Hamburger menu button
+                    Row(
+                      children: [
+                        Builder(
+                          builder: (ctx) => IconButton(
+                            icon: const Icon(Icons.menu, color: _light),
+                            onPressed: () => Scaffold.of(ctx).openDrawer(),
+                          ),
+                        ),
+                        const Spacer(),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     _buildSearch(),
                     const SizedBox(height: 20),
                     if (_subjects.isEmpty)

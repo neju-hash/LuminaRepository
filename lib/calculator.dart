@@ -41,46 +41,6 @@ class SubjectGrade {
   }
 }
 
-class SubjectGrade {
-  final String subjectName;
-  final TextEditingController prelimController;
-  final TextEditingController midtermController;
-  final TextEditingController preFinalController;
-  final TextEditingController finalController;
-
-  SubjectGrade({required this.subjectName})
-      : prelimController = TextEditingController(),
-        midtermController = TextEditingController(),
-        preFinalController = TextEditingController(),
-        finalController = TextEditingController();
-
-  void dispose() {
-    prelimController.dispose();
-    midtermController.dispose();
-    preFinalController.dispose();
-    finalController.dispose();
-  }
-
-  double? calculateSubjectAverage() {
-    final double? prelim = double.tryParse(prelimController.text);
-    final double? midterm = double.tryParse(midtermController.text);
-    final double? preFinal = double.tryParse(preFinalController.text);
-    final double? finals = double.tryParse(finalController.text);
-
-    if (prelim != null && midterm != null && preFinal != null && finals != null) {
-      return (prelim + midterm + preFinal + finals * 2) / 5;
-    }
-    return null;
-  }
-
-  void clear() {
-    prelimController.clear();
-    midtermController.clear();
-    preFinalController.clear();
-    finalController.clear();
-  }
-}
-
 class GwaScreen extends StatefulWidget {
   final List<String>? subjects; // List of subjects from RAF upload
 
