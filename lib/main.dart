@@ -1,19 +1,96 @@
 import 'package:flutter/material.dart';
 //import activities here
+import 'app_state.dart';
+import 'dashboard.dart';
 import 'scan.dart';
+
 void main() {
-  WidgetsFlutterBinding.ensureInitialized(); 
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(
     const MaterialApp(
-      debugShowCheckedModeBanner: false, 
-      home: WelcomeScreen(), // 🟢 Points to your class below
+      debugShowCheckedModeBanner: false,
+      home: StartupGate(),
     ),
   );
 }
 
-// 🟢 YOUR NEW SIMPLE CLASS
-class WelcomeScreen extends StatelessWidget {
+/// Loads the saved profile first. If a name was saved before (even before
+/// a reinstall), skip the welcome screen and go straight to the dashboard.
+class StartupGate extends StatefulWidget {
+  const StartupGate({super.key});
+
+  @override
+  State<StartupGate> createState() => _StartupGateState();
+}
+
+class _StartupGateState extends State<StartupGate> {
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    await AppState.instance.load();
+    if (!mounted) return;
+    final hasName = AppState.instance.userName.isNotEmpty;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            hasName ? const DashboardScreen() : const WelcomeScreen(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: Color.fromARGB(255, 5, 7, 14),
+      body: Center(
+        child: CircularProgressIndicator(
+          color: Color.fromARGB(255, 197, 215, 255),
+        ),
+      ),
+    );
+  }
+}
+
+class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
+
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen> {
+  final TextEditingController _nameController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _getStarted() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your name.')),
+      );
+      return;
+    }
+
+    // Save the name right away (Documents/Lumina/profile.json)
+    AppState.instance.userName = name;
+    await AppState.instance.save();
+    if (!mounted) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const ScanScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +108,7 @@ class WelcomeScreen extends StatelessWidget {
       ),
       child: Scaffold(
         resizeToAvoidBottomInset: false,
-        backgroundColor: Colors.transparent, 
+        backgroundColor: Colors.transparent,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -74,7 +151,7 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-              ), 
+              ),
               SizedBox(
                 width: 280,
                 child: Column(
@@ -94,42 +171,40 @@ class WelcomeScreen extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.all(1),
                       child: TextField(
-                        style: const TextStyle(color: Colors.white), // Makes typed text visible
+                        controller: _nameController,
+                        style: const TextStyle(
+                            color: Colors.white), // Makes typed text visible
                         decoration: const InputDecoration(
                           hintText: 'KilluaxX',
                           hintStyle: TextStyle(
-                            color: Color.fromARGB(193, 143, 153, 175), 
+                            color: Color.fromARGB(193, 143, 153, 175),
                           ),
                           prefixIcon: Icon(Icons.person),
-                          prefixIconColor: Color.fromARGB(255, 197, 215, 255), 
+                          prefixIconColor: Color.fromARGB(255, 197, 215, 255),
                           enabledBorder: OutlineInputBorder(
                             borderSide: BorderSide(
-                              color: Color.fromARGB(255, 197, 215, 255),   
+                              color: Color.fromARGB(255, 197, 215, 255),
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderSide: BorderSide(
-                              color: Colors.blueAccent,   
+                              color: Colors.blueAccent,
                             ),
                           ),
                         ),
-                      ), 
+                      ),
                     ),
                   ],
                 ),
-              ), 
+              ),
               Padding(
                 padding: const EdgeInsets.only(top: 20),
-                child: ElevatedButton( 
-                  onPressed: () {
-                    Navigator.push(
-                      context, 
-                      MaterialPageRoute(builder: (context)=> const ScanScreen()),);
-                  },
+                child: ElevatedButton(
+                  onPressed: _getStarted,
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(280, 70),
                     backgroundColor: const Color.fromARGB(255, 5, 14, 36),
-                    foregroundColor: const Color.fromARGB(255, 197, 215, 255), 
+                    foregroundColor: const Color.fromARGB(255, 197, 215, 255),
                     textStyle: const TextStyle(
                       fontFamily: 'DMSans',
                       fontSize: 22,

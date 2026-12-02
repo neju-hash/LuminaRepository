@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_state.dart';
 
 class SubjectGrade {
   final String subjectName;
@@ -87,6 +88,9 @@ class _GwaScreenState extends State<GwaScreen> {
       setState(() {
         _calculatedGwa = subjectAverages.reduce((a, b) => a + b) / subjectAverages.length;
       });
+      // Show it on the dashboard too
+      AppState.instance.gwa = _calculatedGwa;
+      AppState.instance.save();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
