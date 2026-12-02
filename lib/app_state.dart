@@ -26,6 +26,10 @@ class AppState extends ChangeNotifier {
   /// Every class card (one per day), saved in profile.json
   List<SubjectSchedule> schedules = [];
 
+  /// AI API configuration
+  String? aiApiKey;
+  String? aiApiProvider;
+
   /// Subject names for the calculator and the file manager. A subject with
   /// both a lecture card and a lab card is counted once.
   List<String> get subjects => schedules
@@ -44,6 +48,8 @@ class AppState extends ChangeNotifier {
     schedules = ((data['schedules'] as List?) ?? [])
         .map((e) => SubjectSchedule.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
+    aiApiKey = data['aiApiKey'] as String?;
+    aiApiProvider = data['aiApiProvider'] as String?;
     notifyListeners();
   }
 
@@ -57,6 +63,8 @@ class AppState extends ChangeNotifier {
       'gwa': gwa,
       'subjects': savedSubjects,
       'schedules': schedules.map((s) => s.toJson()).toList(),
+      'aiApiKey': aiApiKey,
+      'aiApiProvider': aiApiProvider,
     });
   }
 }

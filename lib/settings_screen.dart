@@ -20,10 +20,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _pushNotifications = true;
   String _reminderTime = '30 minutes before';
   bool _deletionWarnings = true;
+  
+  // AI API configuration
+  final TextEditingController _apiKeyController = TextEditingController();
+  String _apiProvider = 'openai';
 
   // Mock storage values - in real app would calculate from actual files
   final double _usedGB = 2.4;
   final double _totalGB = 10.0;
+
+  @override
+  void initState() {
+    super.initState();
+    final app = AppState.instance;
+    _apiKeyController.text = app.aiApiKey ?? '';
+    _apiProvider = app.aiApiProvider ?? 'openai';
+  }
+
+  @override
+  void dispose() {
+    _apiKeyController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +91,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _sectionTitle('Notifications'),
             const SizedBox(height: 12),
             _buildNotificationCard(),
+            const SizedBox(height: 24),
+
+            // AI Configuration Section
+            _sectionTitle('AI Configuration'),
+            const SizedBox(height: 12),
+            _buildAIConfigCard(),
             const SizedBox(height: 24),
 
             // Storage Section
@@ -281,6 +305,151 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildAIConfigCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _dark.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _light.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // API Provider Dropdown
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 6),
+                child: Text(
+                  'AI Provider',
+                  style: TextStyle(
+                    color: _light.withValues(alpha: 0.7),
+                    fontFamily: 'DMSans',
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _light.withValues(alpha: 0.3)),
+                ),
+                child: DropdownButton<String>(
+                  value: _apiProvider,
+                  isExpanded: true,
+                  underline: const SizedBox(),
+                  dropdownColor: _dark,
+                  icon: const Icon(Icons.arrow_drop_down, color: _light),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontFamily: 'DMSans',
+                    fontSize: 14,
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'openai', child: Text('OpenAI (GPT-4)')),
+                    DropdownMenuItem(
+                        value: 'gemini', child: Text('Google Gemini')),
+                    DropdownMenuItem(
+                        value: 'claude', child: Text('Anthropic Claude')),
+                  ],
+                  onChanged: (v) {
+                    setState(() => _apiProvider = v ?? _apiProvider);
+                    _saveAIConfig();
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // API Key Input
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 6),
+                child: Text(
+                  'API Key',
+                  style: TextStyle(
+                    color: _light.withValues(alpha: 0.7),
+                    fontFamily: 'DMSans',
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              TextField(
+                controller: _apiKeyController,
+                obscureText: true,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontFamily: 'DMSans',
+                  fontSize: 14,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Enter your API key',
+                  hintStyle: TextStyle(
+                    color: _light.withValues(alpha: 0.5),
+                    fontFamily: 'DMSans',
+                  ),
+                  filled: true,
+                  fillColor: Colors.black.withValues(alpha: 0.2),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide:
+                        BorderSide(color: _light.withValues(alpha: 0.3)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide:
+                        BorderSide(color: _light.withValues(alpha: 0.3)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: _light),
+                  ),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.save, color: _card),
+                    onPressed: _saveAIConfig,
+                  ),
+                ),
+                onSubmitted: (_) => _saveAIConfig(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Your API key is stored locally and used for AI summarization and quiz generation.',
+            style: TextStyle(
+              color: _light.withValues(alpha: 0.6),
+              fontFamily: 'DMSans',
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saveAIConfig() async {
+    final app = AppState.instance;
+    app.aiApiKey = _apiKeyController.text.trim();
+    app.aiApiProvider = _apiProvider;
+    await app.save();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('AI configuration saved'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   Widget _buildStorageCard(double percent) {

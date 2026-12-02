@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 
+import 'ai_summary_screen.dart';
 import 'app_drawer.dart';
 import 'app_state.dart';
+import 'models/ai_summary.dart';
 import 'nav_bar.dart';
+import 'services/ai_service.dart';
+import 'services/text_extractor.dart';
 import 'upload_handout_screen.dart';
 import 'vault_storage.dart';
 
@@ -216,12 +220,188 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
     await _reload();
   }
 
+  // AI SUMMARIZE: extract text and generate summary
+  Future<void> _summarizeWithAI(VaultFile vf) async {
+    // Check if file is PDF or DOCX
+    final extension = vf.name.toLowerCase().split('.').last;
+    if (extension != 'pdf' && extension != 'docx') {
+      _snack('AI summarization only supports PDF and DOCX files');
+      return;
+    }
+
+    // Check for cached summary first
+    final cachedSummary = await _vault.loadSummary(vf.subject, vf.name);
+    if (cachedSummary != null) {
+      final summary = AiSummary.fromJson(cachedSummary);
+      if (mounted) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => AiSummaryScreen(
+              summary: summary,
+              onRegenerate: () async {
+                Navigator.pop(context);
+                await _vault.deleteSummary(vf.subject, vf.name);
+                await _summarizeWithAI(vf);
+              },
+              onSaveToNotes: () {
+                _snack('Saved to notes');
+                Navigator.pop(context);
+              },
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    // Show loading dialog
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: _dark,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: _light),
+              const SizedBox(height: 20),
+              const Text(
+                'Extracting text from document...',
+                style: TextStyle(
+                  color: _light,
+                  fontFamily: 'DMSans',
+                  fontSize: 14,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    try {
+      // Step 1: Extract text
+      final extractor = TextExtractor();
+      final text = await extractor.extractText(vf.file);
+
+      // Update dialog
+      if (mounted) {
+        Navigator.pop(context);
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => PopScope(
+            canPop: false,
+            child: AlertDialog(
+              backgroundColor: _dark,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(color: _light),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Generating AI summary...\nThis may take a moment.',
+                    style: TextStyle(
+                      color: _light,
+                      fontFamily: 'DMSans',
+                      fontSize: 14,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
+      // Step 2: Generate summary
+      final aiService = AiService();
+      final apiResponse = await aiService.generateSummary(text, vf.subject);
+      final summary = AiSummary.fromApiResponse(apiResponse, vf.name);
+
+      // Cache the summary
+      await _vault.saveSummary(vf.subject, vf.name, summary.toJson());
+
+      // Close loading dialog
+      if (mounted) {
+        Navigator.pop(context);
+
+        // Navigate to summary screen
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => AiSummaryScreen(
+              summary: summary,
+              onRegenerate: () async {
+                Navigator.pop(context);
+                await _vault.deleteSummary(vf.subject, vf.name);
+                await _summarizeWithAI(vf);
+              },
+              onSaveToNotes: () {
+                _snack('Saved to notes');
+                Navigator.pop(context);
+              },
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      // Close loading dialog
+      if (mounted) {
+        Navigator.pop(context);
+
+        // Show error dialog
+        String errorMessage = 'Failed to generate summary';
+        if (e.toString().contains('API key')) {
+          errorMessage = 'API key not configured or invalid.\nPlease set your API key in settings.';
+        } else if (e.toString().contains('Network error')) {
+          errorMessage = 'Network error. Please check your internet connection.';
+        } else if (e.toString().contains('No text could be extracted')) {
+          errorMessage = 'Could not extract text from this file.\nThe file may be image-based or corrupted.';
+        } else if (e.toString().contains('File too large')) {
+          errorMessage = 'File is too large to process.';
+        } else {
+          errorMessage = 'Failed to generate summary:\n${e.toString()}';
+        }
+
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: _dark,
+            title: const Text(
+              'Error',
+              style: TextStyle(color: _light, fontFamily: 'DMSans'),
+            ),
+            content: Text(
+              errorMessage,
+              style: const TextStyle(color: Colors.white70, fontFamily: 'DMSans'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _onAction(_FileAction action, VaultFile vf) async {
     switch (action) {
       case _FileAction.open:
         await _open(vf);
         break;
       case _FileAction.summarize:
+        await _summarizeWithAI(vf);
+        break;
       case _FileAction.quiz:
         _snack('Coming soon');
         break;

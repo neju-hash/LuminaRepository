@@ -249,4 +249,44 @@ class VaultStorage {
   Future<void> delete(VaultFile vf) async {
     if (await vf.file.exists()) await vf.file.delete();
   }
+
+  // ---------- AI Summaries ----------
+
+  Future<Directory> _summariesDir(String subject) async {
+    final r = await root();
+    final d = Directory(p.join(r.path, 'Summaries', _safe(subject)));
+    if (!await d.exists()) await d.create(recursive: true);
+    return d;
+  }
+
+  /// Saves an AI summary to cache
+  Future<void> saveSummary(String subject, String fileName, Map<String, dynamic> summaryJson) async {
+    final dir = await _summariesDir(subject);
+    final summaryFile = File(p.join(dir.path, '$fileName.summary.json'));
+    await summaryFile.writeAsString(const JsonEncoder.withIndent('  ').convert(summaryJson));
+  }
+
+  /// Loads a cached AI summary, returns null if not found
+  Future<Map<String, dynamic>?> loadSummary(String subject, String fileName) async {
+    try {
+      final dir = await _summariesDir(subject);
+      final summaryFile = File(p.join(dir.path, '$fileName.summary.json'));
+      if (!await summaryFile.exists()) return null;
+      final decoded = jsonDecode(await summaryFile.readAsString());
+      return Map<String, dynamic>.from(decoded as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Deletes a cached summary
+  Future<void> deleteSummary(String subject, String fileName) async {
+    try {
+      final dir = await _summariesDir(subject);
+      final summaryFile = File(p.join(dir.path, '$fileName.summary.json'));
+      if (await summaryFile.exists()) await summaryFile.delete();
+    } catch (_) {
+      // Ignore errors
+    }
+  }
 }
