@@ -43,6 +43,7 @@ dependencies:
   permission_handler: ^13.0.2
   open_filex: ^5.0.0
   path: ^1.9.1
+  table_calendar: ^3.0.9
 
 dev_dependencies:
   flutter_test:

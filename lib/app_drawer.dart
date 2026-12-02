@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_state.dart';
 import 'archive_screen.dart';
+import 'calendar_screen.dart';
 import 'settings_screen.dart';
 
 /// Navigation drawer shown in dashboard and file manager.
@@ -108,10 +109,10 @@ class _AppDrawerState extends State<AppDrawer> {
                     ),
                     onTap: () {
                       Navigator.pop(context);
-                      // Navigate to calendar - for now just show snackbar
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Calendar coming soon...')),
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const CalendarScreen()),
                       );
                     },
                   ),
