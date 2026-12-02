@@ -35,8 +35,8 @@ class VaultFile {
 ///
 ///   /storage/emulated/0/Documents/Lumina/
 ///     profile.json              <- user name + confirmed subjects
-///     Files/<Subject>/<Term>/   <- the handouts
-///     Archive/<Subject>/<Term>/ <- archived handouts
+///     Files/`<Subject>`/`<Term>`/   <- the handouts
+///     Archive/`<Subject>`/`<Term>`/ <- archived handouts
 ///
 /// Files in Documents stay on the phone when the app is uninstalled.
 /// If the user denies the storage permission, it falls back to the app's own
@@ -182,7 +182,7 @@ class VaultStorage {
     return candidate;
   }
 
-  /// Copies a picked file into Files/<subject>/<term>/
+  /// Copies a picked file into Files/`<subject>`/`<term>`/
   Future<VaultFile> addFile(String subject, String term, File source) async {
     final dir = await _termDir(subject, term);
     final dest = await _uniquePath(dir, _safe(p.basename(source.path)));

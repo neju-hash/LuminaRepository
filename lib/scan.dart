@@ -189,7 +189,7 @@ List<List<int>> _groupByAnchors(
 }
 
 // Returns one entry per class meeting: {'name', 'days', 'time'}
-List<Map<String, String>> parseRafLines(List<_OcrLine> lines) {
+List<Map<String, String>> _parseRafLines(List<_OcrLine> lines) {
   if (lines.length < 3) return [];
 
   // 1. Remove the page tilt so table rows line up horizontally
@@ -471,7 +471,7 @@ class _ScanScreenState extends State<ScanScreen> {
           await textRecognizer.processImage(inputImage);
 
       List<Map<String, String>> subjects =
-          parseRafLines(_collectLines(recognizedText));
+          _parseRafLines(_collectLines(recognizedText));
 
       setState(() {
         extractedSubjects = subjects;
